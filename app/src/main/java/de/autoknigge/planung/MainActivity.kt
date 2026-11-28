@@ -179,20 +179,21 @@ private fun ListScreen(
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val verName = remember { try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" } }
+            if (verName.isNotEmpty()) {
+                Box(Modifier.width(18.dp).height(64.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        verName, color = Muted, fontSize = 11.sp, maxLines = 1, softWrap = false,
+                        modifier = Modifier.requiredWidth(60.dp).rotate(-90f), textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
             androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(R.drawable.logo),
                 contentDescription = "Planung",
-                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp))
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp))
             )
-            val verName = remember { try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" } }
-            if (verName.isNotEmpty()) {
-                Box(Modifier.width(18.dp).height(52.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        "Version " + verName, color = Muted, fontSize = 10.sp, maxLines = 1, softWrap = false,
-                        modifier = Modifier.requiredWidth(80.dp).rotate(-90f)
-                    )
-                }
-            } else Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Planung", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 Text("Grundrisse einfach zeichnen", color = Muted, fontSize = 13.sp)
