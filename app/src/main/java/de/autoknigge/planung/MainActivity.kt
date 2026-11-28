@@ -195,8 +195,7 @@ private fun ListScreen(
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Planung", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text("Grundrisse einfach zeichnen", color = Muted, fontSize = 13.sp)
+                Text("Grundrisse einfach zeichnen", color = Muted, fontSize = 15.sp)
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Menü", tint = Ink) }
