@@ -1,6 +1,13 @@
 package de.autoknigge.planung
 
 import android.app.Activity
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -172,6 +179,20 @@ private fun ListScreen(
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.logo),
+                contentDescription = "Planung",
+                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp))
+            )
+            val verName = remember { try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" } }
+            if (verName.isNotEmpty()) {
+                Box(Modifier.width(18.dp).height(52.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        "Version " + verName, color = Muted, fontSize = 10.sp, maxLines = 1, softWrap = false,
+                        modifier = Modifier.requiredWidth(80.dp).rotate(-90f)
+                    )
+                }
+            } else Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("Planung", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 Text("Grundrisse einfach zeichnen", color = Muted, fontSize = 13.sp)
