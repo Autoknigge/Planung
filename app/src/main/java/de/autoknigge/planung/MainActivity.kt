@@ -212,6 +212,10 @@ private fun ListScreen(
                         menu = false
                         try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://autoknigge.de/planung/datenschutz.html"))) } catch (e: Exception) {}
                     })
+                    DropdownMenuItem(text = { Text("Impressum") }, onClick = {
+                        menu = false
+                        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://autoknigge.de/impressum.html"))) } catch (e: Exception) {}
+                    })
                 }
             }
         }
