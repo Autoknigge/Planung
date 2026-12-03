@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Eigene AdMob-Kennungen (Konto von Marc). Testanzeigen auf dem eigenen Handy: in AdMob unter Einstellungen > Testgeräte eintragen. -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-7178658520690671~6405522900</string>
-    <string name="admob_banner_id" translatable="false">ca-app-pub-7178658520690671/4465755274</string>
-    <string name="admob_appopen_id" translatable="false">ca-app-pub-7178658520690671/2888241889</string>
+    <string name="admob_app_id" translatable="false">ca-app-pub-7178658520690671~1028356535</string>
+    <string name="admob_banner_id" translatable="false">ca-app-pub-7178658520690671/1830961455</string>
+    <string name="admob_appopen_id" translatable="false">ca-app-pub-7178658520690671/6643857322</string>
+    <!-- Zwischenanzeige (Interstitial): Kennung hinterlegt, im Code noch nicht verwendet -->
+    <string name="admob_interstitial_id" translatable="false">ca-app-pub-7178658520690671/3878093187</string>
     <bool name="admob_test_mode">false</bool>
 </resources>
