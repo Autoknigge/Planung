@@ -210,7 +210,7 @@ private fun ListScreen(
                     })
                     DropdownMenuItem(text = { Text("Datenschutz") }, onClick = {
                         menu = false
-                        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://autoknigge.de/planung/"))) } catch (e: Exception) {}
+                        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://autoknigge.de/planung/datenschutz.html"))) } catch (e: Exception) {}
                     })
                 }
             }
