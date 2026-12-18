@@ -89,13 +89,73 @@ private fun Root() {
     val plans = remember { mutableStateListOf<Plan>().apply { addAll(Store.load(ctx).sortedByDescending { it.updated }) } }
     var openId by remember { mutableStateOf<String?>(null) }
 
-    fun persist() = Store.save(ctx, plans.toList())
+    var folderOk by remember { mutableStateOf(Backup.tree(ctx) != null) }
+    var skipAsk by remember { mutableStateOf(false) }
+    var leaveEditor by remember { mutableStateOf(false) }
+    var exitDlg by remember { mutableStateOf(false) }
+
+    fun persist() {
+        val list = plans.toList()
+        Store.save(ctx, list)
+        if (Backup.tree(ctx) != null) Backup.write(ctx, Store.toJson(list))
+    }
+
+    val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            Backup.setTree(ctx, uri)
+            folderOk = true
+            // vorhandene Sicherung im Ordner einlesen (nach Neuinstallation): fehlende Pläne ergänzen
+            val txt = Backup.read(ctx, uri)
+            var added = 0
+            if (txt != null) Store.parse(txt).forEach { pl ->
+                if (plans.none { it.id == pl.id }) { plans.add(pl); added++ }
+            }
+            if (added > 0) {
+                val sorted = plans.sortedByDescending { it.updated }
+                plans.clear(); plans.addAll(sorted)
+                android.widget.Toast.makeText(ctx, "$added Plan/Pläne aus der Sicherung wiederhergestellt", android.widget.Toast.LENGTH_LONG).show()
+            }
+            persist()
+        }
+    }
+
+    if (!folderOk && !skipAsk) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Sicherungsordner wählen") },
+            text = { Text("Damit deine Pläne auch nach einer Neuinstallation nicht verloren gehen, sichert Planung sie in einen Ordner deiner Wahl (z. B. Dokumente → Planung). Nach einer Neuinstallation wählst du denselben Ordner wieder aus, dann werden die Pläne zurückgeholt.") },
+            confirmButton = { TextButton(onClick = { try { folderPicker.launch(null) } catch (e: Exception) {} }) { Text("Ordner wählen") } },
+            dismissButton = { TextButton(onClick = { skipAsk = true }) { Text("Jetzt nicht") } }
+        )
+    }
+    if (leaveEditor) {
+        AlertDialog(
+            onDismissRequest = { leaveEditor = false },
+            title = { Text("Plan speichern?") },
+            text = { Text("Der Plan wird gespeichert" + if (folderOk) " und in den Sicherungsordner geschrieben." else ".") },
+            confirmButton = { TextButton(onClick = { leaveEditor = false; openId = null }) { Text("Speichern") } },
+            dismissButton = { TextButton(onClick = { leaveEditor = false }) { Text("Weiter bearbeiten") } }
+        )
+    }
+    if (exitDlg) {
+        AlertDialog(
+            onDismissRequest = { exitDlg = false },
+            title = { Text("Planung beenden?") },
+            text = { Text("Alle Pläne werden vorher gesichert.") },
+            confirmButton = { TextButton(onClick = { exitDlg = false; persist(); ctx.activity()?.finish() }) { Text("Sichern & beenden") } },
+            dismissButton = { TextButton(onClick = { exitDlg = false }) { Text("Bleiben") } }
+        )
+    }
 
     Column(Modifier.fillMaxSize().background(Forest).systemBarsPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val open = plans.firstOrNull { it.id == openId }
             if (open == null) {
+                BackHandler { exitDlg = true }
                 ListScreen(
+                    onPickFolder = { try { folderPicker.launch(null) } catch (e: Exception) {} },
                     plans = plans,
                     onOpen = { openId = it.id },
                     onCreate = { name ->
@@ -119,14 +179,14 @@ private fun Root() {
                     }
                 )
             } else {
-                BackHandler { openId = null }
+                BackHandler { leaveEditor = true }
                 EditorScreen(
                     plan = open,
                     onSave = { p ->
                         val i = plans.indexOfFirst { it.id == p.id }
                         if (i >= 0) { plans[i] = p; persist() }
                     },
-                    onBack = { openId = null }
+                    onBack = { leaveEditor = true }
                 )
             }
         }
@@ -150,6 +210,7 @@ private fun AdBanner() {
 
 @Composable
 private fun ListScreen(
+    onPickFolder: () -> Unit,
     plans: List<Plan>,
     onOpen: (Plan) -> Unit,
     onCreate: (String) -> Unit,
@@ -187,6 +248,10 @@ private fun ListScreen(
                     DropdownMenuItem(text = { Text("Plan aus Sicherungsdatei öffnen") }, onClick = {
                         menu = false
                         try { picker.launch(arrayOf("*/*")) } catch (e: Exception) {}
+                    })
+                    DropdownMenuItem(text = { Text("Sicherungsordner wählen / wiederherstellen") }, onClick = {
+                        menu = false
+                        onPickFolder()
                     })
                     DropdownMenuItem(text = { Text("Werbe-Einstellungen") }, onClick = {
                         menu = false
