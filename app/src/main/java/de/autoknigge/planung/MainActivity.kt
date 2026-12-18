@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -178,25 +179,8 @@ private fun ListScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            val verName = remember { try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" } }
-            if (verName.isNotEmpty()) {
-                Box(Modifier.width(18.dp).height(64.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        verName, color = Muted, fontSize = 11.sp, maxLines = 1, softWrap = false,
-                        modifier = Modifier.requiredWidth(60.dp).rotate(-90f), textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                }
-            }
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.logo),
-                contentDescription = "Planung",
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp))
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Grundrisse einfach zeichnen", color = Muted, fontSize = 15.sp)
-            }
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.weight(1f))
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Menü", tint = Ink) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -220,14 +204,31 @@ private fun ListScreen(
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (plans.isEmpty()) {
-                Text(
-                    "Noch keine Pläne.\nTippe auf „Neuer Plan“ und füge Räume, Wände, Türen, Fenster und Möbel hinzu. Die Flächen in m² rechnet die App für dich aus.",
-                    color = Muted, fontSize = 15.sp,
-                    modifier = Modifier.align(Alignment.Center).padding(32.dp)
-                )
-            } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val verName = remember { try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" } }
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 0.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item(key = "logo") {
+                    // Querlogo scrollt mit nach oben; Version klein im freien Platz oben rechts im Logo
+                    Box(Modifier.fillMaxWidth().aspectRatio(1796f / 876f)) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.logo_quer),
+                            contentDescription = "Planung – Grundrisse und Raumplanung",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (verName.isNotEmpty()) Text(
+                            verName, color = androidx.compose.ui.graphics.Color(0xFFF2C94C), fontSize = 10.sp,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 34.dp)
+                        )
+                    }
+                }
+                if (plans.isEmpty()) item(key = "leer") {
+                    Text(
+                        "Noch keine Pläne.\nTippe auf „Neuer Plan“ und füge Räume, Wände, Türen, Fenster und Möbel hinzu. Die Flächen in m² rechnet die App für dich aus.",
+                        color = Muted, fontSize = 15.sp,
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
                     items(plans, key = { it.id }) { p ->
                         var m by remember { mutableStateOf(false) }
                         Row(
@@ -254,7 +255,6 @@ private fun ListScreen(
                         }
                     }
                 }
-            }
             ExtendedFloatingActionButton(
                 onClick = { newDlg = true },
                 containerColor = Gold,
