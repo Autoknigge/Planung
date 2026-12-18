@@ -109,6 +109,7 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
     var tool by remember { mutableStateOf(0) }
     var pending by remember { mutableStateOf<List<Pt>>(emptyList()) }
     val undo = remember { mutableStateListOf<Plan>() }
+    val redo = remember { mutableStateListOf<Plan>() }
 
     val latest = rememberUpdatedState(p)
     LaunchedEffect(p) {
@@ -128,7 +129,8 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
     }
     fun pushUndo() {
         undo.add(p)
-        if (undo.size > 60) undo.removeAt(0)
+        redo.clear()
+        if (undo.size > 100) undo.removeAt(0)
     }
     fun resetTools() {
         tool = 0
@@ -333,14 +335,29 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
             TextButton(
                 onClick = {
                     if (undo.isNotEmpty()) {
+                        redo.add(p)
                         p = undo.removeAt(undo.lastIndex)
                         selId = null
                         selVert = null
                         resetTools()
                     }
                 },
-                enabled = undo.isNotEmpty()
-            ) { Text("Rückgängig", color = if (undo.isNotEmpty()) Gold else Muted, fontSize = 13.sp) }
+                enabled = undo.isNotEmpty(),
+                contentPadding = PaddingValues(horizontal = 6.dp)
+            ) { Text("↶ Zurück", color = if (undo.isNotEmpty()) Gold else Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            TextButton(
+                onClick = {
+                    if (redo.isNotEmpty()) {
+                        undo.add(p)
+                        p = redo.removeAt(redo.lastIndex)
+                        selId = null
+                        selVert = null
+                        resetTools()
+                    }
+                },
+                enabled = redo.isNotEmpty(),
+                contentPadding = PaddingValues(horizontal = 6.dp)
+            ) { Text("↷", color = if (redo.isNotEmpty()) Gold else Muted, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Menü", tint = Ink) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
