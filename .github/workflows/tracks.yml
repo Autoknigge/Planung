@@ -1,0 +1,12 @@
+name: Tracks anzeigen
+on: workflow_dispatch
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -q google-api-python-client google-auth
+      - env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          for p in de.autoknigge.planung de.autoknigge.dreidimensional; do echo "== $p"; PACKAGE=$p python3 tools/tracks.py; done
