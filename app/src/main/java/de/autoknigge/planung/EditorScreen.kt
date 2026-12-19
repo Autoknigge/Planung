@@ -101,6 +101,9 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
     var uDlg by remember { mutableStateOf(false) }
     var uCal by remember { mutableStateOf(false) }
     var uRev by remember { mutableStateOf(0) }
+    var pageDlg by remember { mutableStateOf(false) }
+    var pageTxt by remember { mutableStateOf("1") }
+    val uPages = remember(plan.id, uRev) { Underlay.pdfPageCount(ctx, plan.id) }
     val uBm = remember(plan.id, uRev) { Underlay.load(ctx, plan.id) }
     var roofDlg by remember { mutableStateOf(false) }
     var statDlg by remember { mutableStateOf(false) }
@@ -122,7 +125,7 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
                 undo.add(p); redo.clear()
                 p = p.copy(uOn = true, ux = p.bx, uy = p.by, uw = max(p.w, 3.0))
                 uRev++
-                uDlg = true
+                if (Underlay.pdfPageCount(ctx, plan.id) > 1) { pageTxt = "1"; pageDlg = true } else uDlg = true
                 Toast.makeText(ctx, "Foto geladen. Als Nächstes: Maßstab setzen.", Toast.LENGTH_LONG).show()
             } else Toast.makeText(ctx, "Das Foto konnte nicht geladen werden.", Toast.LENGTH_LONG).show()
         }
@@ -1000,6 +1003,7 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
     if (uDlg) {
         UnderlayMenu(
             hasImage = uBm != null, on = p.uOn, alpha = p.ua.toFloat(),
+            pages = uPages, onPage = { uDlg = false; pageDlg = true },
             onPick = { uDlg = false; try { uPicker.launch(arrayOf("image/*", "application/pdf")) } catch (e: Exception) {} },
             onCalibrate = { uDlg = false; uCal = true },
             onMove = { uDlg = false; resetTools(); tool = 7; selId = null; selVert = null },
@@ -1007,6 +1011,27 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
             onAlpha = { v -> p = p.copy(ua = v.toDouble()) },
             onRemove = { pushUndo(); p = p.copy(uOn = false); Underlay.delete(ctx, p.id); uRev++; uDlg = false },
             onClose = { uDlg = false }
+        )
+    }
+    if (pageDlg) {
+        AlertDialog(
+            onDismissRequest = { pageDlg = false; uDlg = true },
+            title = { Text("PDF-Seite wählen") },
+            text = {
+                OutlinedTextField(
+                    value = pageTxt, onValueChange = { pageTxt = it.filter { c -> c.isDigit() }.take(4) }, singleLine = true,
+                    label = { Text("Seite (1 bis $uPages)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val n = (pageTxt.toIntOrNull() ?: 1).coerceIn(1, max(1, uPages))
+                    if (Underlay.renderPdf(ctx, plan.id, n - 1)) { pushUndo(); uRev++; Toast.makeText(ctx, "Seite $n geladen. Maßstab ggf. neu setzen.", Toast.LENGTH_LONG).show() }
+                    pageDlg = false; uDlg = true
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pageDlg = false; uDlg = true }) { Text("Abbrechen") } }
         )
     }
     if (uCal && uBm != null) {

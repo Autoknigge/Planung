@@ -52,13 +52,14 @@ object Underlay {
 
     fun exists(ctx: Context, id: String) = file(ctx, id).exists()
 
-    fun delete(ctx: Context, id: String) { file(ctx, id).delete() }
+    fun delete(ctx: Context, id: String) { file(ctx, id).delete(); pdfFile(ctx, id).delete() }
 
     /** Bild verkleinert (max. ca. 2200 px) und mit richtiger Drehung speichern. */
     fun save(ctx: Context, id: String, uri: Uri): Boolean {
       return try {
         val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return false
         if (bytes.size > 4 && String(bytes, 0, 4, Charsets.ISO_8859_1) == "%PDF") return savePdf(ctx, id, bytes)
+        pdfFile(ctx, id).delete()
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
         var s = 1
@@ -76,27 +77,40 @@ object Underlay {
     } catch (e: Exception) { false }
     }
 
-    /** Erste Seite eines PDFs als Bild (weißer Hintergrund, ca. 2200 px Breite). */
-    private fun savePdf(ctx: Context, id: String, bytes: ByteArray): Boolean {
-        val tmp = File(ctx.cacheDir, "vorlage_tmp.pdf")
+    private fun pdfFile(ctx: Context, id: String) = File(ctx.filesDir, "vorlage_$id.pdf")
+
+    private fun savePdf(ctx: Context, id: String, bytes: ByteArray): Boolean = try {
+        pdfFile(ctx, id).writeBytes(bytes)
+        renderPdf(ctx, id, 0)
+    } catch (e: Exception) { false }
+
+    fun pdfPageCount(ctx: Context, id: String): Int {
+        val f = pdfFile(ctx, id)
+        if (!f.exists()) return 0
         return try {
-            tmp.writeBytes(bytes)
-            android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                android.graphics.pdf.PdfRenderer(pfd).use { r ->
-                    if (r.pageCount < 1) return false
-                    r.openPage(0).use { pg ->
-                        val w = 2200
-                        val h = (w.toFloat() * pg.height / pg.width).toInt().coerceIn(1, 4400)
-                        val bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                        bm.eraseColor(android.graphics.Color.WHITE)
-                        pg.render(bm, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        file(ctx, id).outputStream().use { bm.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-                    }
+            android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                android.graphics.pdf.PdfRenderer(pfd).use { it.pageCount }
+            }
+        } catch (e: Exception) { 0 }
+    }
+
+    /** Seite (ab 0) des gemerkten PDFs als Vorlagenbild (weißer Hintergrund, ca. 2200 px Breite). */
+    fun renderPdf(ctx: Context, id: String, page: Int): Boolean = try {
+        android.os.ParcelFileDescriptor.open(pdfFile(ctx, id), android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+            android.graphics.pdf.PdfRenderer(pfd).use { r ->
+                if (page < 0 || page >= r.pageCount) false
+                else r.openPage(page).use { pg ->
+                    val w = 2200
+                    val h = (w.toFloat() * pg.height / pg.width).toInt().coerceIn(1, 4400)
+                    val bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                    bm.eraseColor(android.graphics.Color.WHITE)
+                    pg.render(bm, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    file(ctx, id).outputStream().use { bm.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                    true
                 }
             }
-            true
-        } catch (e: Exception) { false } finally { tmp.delete() }
-    }
+        }
+    } catch (e: Exception) { false }
 
     fun load(ctx: Context, id: String): ImageBitmap? = try {
         val f = file(ctx, id)
@@ -107,7 +121,7 @@ object Underlay {
 /** Menü der Vorlage. */
 @Composable
 fun UnderlayMenu(
-    hasImage: Boolean, on: Boolean, alpha: Float,
+    hasImage: Boolean, on: Boolean, alpha: Float, pages: Int, onPage: () -> Unit,
     onPick: () -> Unit, onCalibrate: () -> Unit, onMove: () -> Unit,
     onToggle: () -> Unit, onAlpha: (Float) -> Unit, onRemove: () -> Unit, onClose: () -> Unit
 ) {
@@ -123,6 +137,7 @@ fun UnderlayMenu(
                 if (hasImage) {
                     Text("Sichtbarkeit des Fotos", fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
                     Slider(value = alpha, onValueChange = onAlpha, valueRange = 0.1f..0.9f)
+                    if (pages > 1) TextButton(onClick = onPage) { Text("PDF-Seite wählen (" + pages + " Seiten)") }
                     TextButton(onClick = onCalibrate) { Text("Maßstab setzen") }
                     TextButton(onClick = onMove) { Text("Vorlage verschieben") }
                     TextButton(onClick = onToggle) { Text(if (on) "Vorlage ausblenden" else "Vorlage einblenden") }
