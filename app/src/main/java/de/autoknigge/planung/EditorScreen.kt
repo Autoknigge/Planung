@@ -98,6 +98,10 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
     var stairDlg by remember { mutableStateOf(false) }
     var renameDlg by remember { mutableStateOf(false) }
     var houseDlg by remember { mutableStateOf(!plan.setup) }
+    var uDlg by remember { mutableStateOf(false) }
+    var uCal by remember { mutableStateOf(false) }
+    var uRev by remember { mutableStateOf(0) }
+    val uBm = remember(plan.id, uRev) { Underlay.load(ctx, plan.id) }
     var roofDlg by remember { mutableStateOf(false) }
     var statDlg by remember { mutableStateOf(false) }
     var floorDlg by remember { mutableStateOf(false) }
@@ -110,6 +114,19 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
     var pending by remember { mutableStateOf<List<Pt>>(emptyList()) }
     val undo = remember { mutableStateListOf<Plan>() }
     val redo = remember { mutableStateListOf<Plan>() }
+    val uPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            if (Underlay.save(ctx, plan.id, uri)) {
+                undo.add(p); redo.clear()
+                p = p.copy(uOn = true, ux = p.bx, uy = p.by, uw = max(p.w, 3.0))
+                uRev++
+                uDlg = true
+                Toast.makeText(ctx, "Foto geladen. Als Nächstes: Maßstab setzen.", Toast.LENGTH_LONG).show()
+            } else Toast.makeText(ctx, "Das Foto konnte nicht geladen werden.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     val latest = rememberUpdatedState(p)
     LaunchedEffect(p) {
@@ -365,6 +382,7 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
                     DropdownMenuItem(text = { Text("Maße in den Räumen: " + if (dimsOn) "an" else "aus") }, onClick = { dimsOn = !dimsOn; menu = false })
                     DropdownMenuItem(text = { Text("Außenmaße: " + if (outerOn) "an" else "aus") }, onClick = { outerOn = !outerOn; menu = false })
                     DropdownMenuItem(text = { Text("Ganzen Plan anzeigen") }, onClick = { fit(); menu = false })
+                    DropdownMenuItem(text = { Text("Foto als Vorlage (nachzeichnen)") }, onClick = { menu = false; uDlg = true })
                     DropdownMenuItem(text = { Text("Plan umbenennen") }, onClick = { renameDlg = true; menu = false })
                     DropdownMenuItem(text = { Text("Jetzt speichern") }, onClick = {
                         menu = false
@@ -439,6 +457,7 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
                             val cur = snapFloor.els.firstOrNull { it.id == selId }
                             val busy = tool != 0 || placeKind != null
                             if (tool == 5) mode = 6
+                            if (tool == 7) mode = 7
                             if (!busy) {
                                 if (cur != null && (cur.kind == Kind.FURN || cur.kind == Kind.STAIR) && handleHit(cur, start)) {
                                     mode = 2; targetId = cur.id; rawW = cur.w; rawH = cur.h
@@ -497,6 +516,12 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
                                                     rawX += (step.x / scale).toDouble()
                                                     rawY += (step.y / scale).toDouble()
                                                     p = translatePlan(snapPlan, snapTo(rawX, st), snapTo(rawY, st))
+                                                }
+                                                7 -> {
+                                                    if (!pushed) { pushUndo(); pushed = true }
+                                                    rawX += (step.x / scale).toDouble()
+                                                    rawY += (step.y / scale).toDouble()
+                                                    p = snapPlan.copy(ux = snapPlan.ux + rawX, uy = snapPlan.uy + rawY)
                                                 }
                                                 1 -> {
                                                     if (!pushed) { pushUndo(); pushed = true }
@@ -597,6 +622,16 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
                     }
             ) {
                 drawFloor(p, fiIdx(), scale, origin, 12f * density, selId, true, dimsOn, outerOn, selVert, pending)
+                if (p.uOn && uBm != null) {
+                    val wpx = (p.uw * scale).toInt().coerceAtLeast(1)
+                    val hpx = (p.uw * uBm.height / uBm.width * scale).toInt().coerceAtLeast(1)
+                    drawImage(
+                        uBm,
+                        dstOffset = androidx.compose.ui.unit.IntOffset((origin.x + p.ux * scale).toInt(), (origin.y + p.uy * scale).toInt()),
+                        dstSize = androidx.compose.ui.unit.IntSize(wpx, hpx),
+                        alpha = p.ua.toFloat()
+                    )
+                }
             }
             if (flv.els.isEmpty() && p.floors.size == 1 && flv.rooms.size == 1) {
                 Text(
@@ -615,6 +650,15 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Mit dem Finger ziehen: das ganze Haus wandert, die Größe bleibt gleich.", color = Ink, fontSize = 13.sp)
+                BarButton("Fertig") { resetTools() }
+            }
+        } else if (tool == 7) {
+            Row(
+                Modifier.fillMaxWidth().background(Panel2).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Mit dem Finger ziehen: nur das Foto wandert, der Plan bleibt stehen.", color = Ink, fontSize = 13.sp)
                 BarButton("Fertig") { resetTools() }
             }
         } else if (tool == 3) {
@@ -951,6 +995,25 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
                     Text("Umbauter Raum = Brutto-Grundfläche × (Raumhöhe + 25 cm Decke), Näherung. Wandfläche in den Räumen = Raumumfang × Höhe, ohne Türen und Fenster. Keine Bauzeichnung.", color = Muted, fontSize = 11.sp)
                 }
             }
+        )
+    }
+    if (uDlg) {
+        UnderlayMenu(
+            hasImage = uBm != null, on = p.uOn, alpha = p.ua.toFloat(),
+            onPick = { uDlg = false; try { uPicker.launch("image/*") } catch (e: Exception) {} },
+            onCalibrate = { uDlg = false; uCal = true },
+            onMove = { uDlg = false; resetTools(); tool = 7; selId = null; selVert = null },
+            onToggle = { pushUndo(); p = p.copy(uOn = !p.uOn) },
+            onAlpha = { v -> p = p.copy(ua = v.toDouble()) },
+            onRemove = { pushUndo(); p = p.copy(uOn = false); Underlay.delete(ctx, p.id); uRev++; uDlg = false },
+            onClose = { uDlg = false }
+        )
+    }
+    if (uCal && uBm != null) {
+        UnderlayCalibrate(
+            bm = uBm, houseX = p.bx, houseY = p.by,
+            onDone = { uw, x, y -> pushUndo(); p = p.copy(uOn = true, uw = uw, ux = x, uy = y); uCal = false; Toast.makeText(ctx, "Maßstab gesetzt. Mit „Vorlage verschieben“ feinjustieren.", Toast.LENGTH_LONG).show() },
+            onCancel = { uCal = false }
         )
     }
     if (houseDlg) {

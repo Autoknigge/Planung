@@ -86,6 +86,12 @@ data class Plan(
     val ridgeX: Boolean = true,
     val floors: List<Floor> = defaultFloors(10.0, 8.0, outerT),
     val setup: Boolean = false,
+    /** Foto-Vorlage: an/aus, Lage (Meter) der linken oberen Ecke, Breite in Metern, Sichtbarkeit. */
+    val uOn: Boolean = false,
+    val ux: Double = 0.0,
+    val uy: Double = 0.0,
+    val uw: Double = 10.0,
+    val ua: Double = 0.4,
     val updated: Long = System.currentTimeMillis()
 ) {
     /** Umgebendes Rechteck der Wandachsen aller Geschosse: minX, minY, maxX, maxY. */
@@ -297,6 +303,11 @@ object Store {
                             ridgeX = o.optBoolean("ridgeX", true),
                             floors = floors,
                             setup = o.optBoolean("setup", true),
+                            uOn = o.optBoolean("uOn", false),
+                            ux = o.optDouble("ux", 0.0),
+                            uy = o.optDouble("uy", 0.0),
+                            uw = o.optDouble("uw", 10.0),
+                            ua = o.optDouble("ua", 0.4),
                             updated = o.optLong("updated", 0L)
                         )
                     )
@@ -341,6 +352,11 @@ object Store {
                 o.put("ovW", p.ovW)
                 o.put("ridgeX", p.ridgeX)
                 o.put("setup", p.setup)
+                o.put("uOn", p.uOn)
+                o.put("ux", p.ux)
+                o.put("uy", p.uy)
+                o.put("uw", p.uw)
+                o.put("ua", p.ua)
                 val fa = JSONArray()
                 for (f in p.floors) {
                     val fo = JSONObject()
