@@ -281,7 +281,7 @@ private fun ListScreen(
                             modifier = Modifier.fillMaxSize()
                         )
                         if (verName.isNotEmpty()) Text(
-                            verName, color = androidx.compose.ui.graphics.Color(0xFFF2C94C), fontSize = 10.sp,
+                            verName.substringAfterLast('.').takeLast(3), color = androidx.compose.ui.graphics.Color(0xFFF2C94C), fontSize = 10.sp,
                             modifier = Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 34.dp)
                         )
                     }
