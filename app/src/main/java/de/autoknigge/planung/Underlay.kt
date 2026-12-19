@@ -57,6 +57,7 @@ object Underlay {
     /** Bild verkleinert (max. ca. 2200 px) und mit richtiger Drehung speichern. */
     fun save(ctx: Context, id: String, uri: Uri): Boolean = try {
         val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return false
+        if (bytes.size > 4 && String(bytes, 0, 4, Charsets.ISO_8859_1) == "%PDF") return savePdf(ctx, id, bytes)
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
         var s = 1
@@ -72,6 +73,28 @@ object Underlay {
         file(ctx, id).outputStream().use { bm.compress(Bitmap.CompressFormat.JPEG, 85, it) }
         true
     } catch (e: Exception) { false }
+
+    /** Erste Seite eines PDFs als Bild (weißer Hintergrund, ca. 2200 px Breite). */
+    private fun savePdf(ctx: Context, id: String, bytes: ByteArray): Boolean {
+        val tmp = File(ctx.cacheDir, "vorlage_tmp.pdf")
+        return try {
+            tmp.writeBytes(bytes)
+            android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                android.graphics.pdf.PdfRenderer(pfd).use { r ->
+                    if (r.pageCount < 1) return false
+                    r.openPage(0).use { pg ->
+                        val w = 2200
+                        val h = (w.toFloat() * pg.height / pg.width).toInt().coerceIn(1, 4400)
+                        val bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        bm.eraseColor(android.graphics.Color.WHITE)
+                        pg.render(bm, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        file(ctx, id).outputStream().use { bm.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                    }
+                }
+            }
+            true
+        } catch (e: Exception) { false } finally { tmp.delete() }
+    }
 
     fun load(ctx: Context, id: String): ImageBitmap? = try {
         val f = file(ctx, id)
@@ -92,7 +115,7 @@ fun UnderlayMenu(
         text = {
             Column {
                 Text(
-                    "Lege ein Foto oder einen Scan eines Grundrisses halbtransparent unter den Plan und zeichne die Wände nach. 1) Foto wählen  2) Maßstab setzen (zwei Punkte einer Wand mit bekannter Länge)  3) Vorlage mit dem Finger verschieben  4) Räume darüber anpassen.",
+                    "Lege ein Foto, einen Scan oder ein PDF (erste Seite) eines Grundrisses halbtransparent unter den Plan und zeichne die Wände nach. 1) Foto wählen  2) Maßstab setzen (zwei Punkte einer Wand mit bekannter Länge)  3) Vorlage mit dem Finger verschieben  4) Räume darüber anpassen.",
                     fontSize = 13.sp
                 )
                 if (hasImage) {

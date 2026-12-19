@@ -115,7 +115,7 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
     val undo = remember { mutableStateListOf<Plan>() }
     val redo = remember { mutableStateListOf<Plan>() }
     val uPicker = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
             if (Underlay.save(ctx, plan.id, uri)) {
@@ -1000,7 +1000,7 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
     if (uDlg) {
         UnderlayMenu(
             hasImage = uBm != null, on = p.uOn, alpha = p.ua.toFloat(),
-            onPick = { uDlg = false; try { uPicker.launch("image/*") } catch (e: Exception) {} },
+            onPick = { uDlg = false; try { uPicker.launch(arrayOf("image/*", "application/pdf")) } catch (e: Exception) {} },
             onCalibrate = { uDlg = false; uCal = true },
             onMove = { uDlg = false; resetTools(); tool = 7; selId = null; selVert = null },
             onToggle = { pushUndo(); p = p.copy(uOn = !p.uOn) },
