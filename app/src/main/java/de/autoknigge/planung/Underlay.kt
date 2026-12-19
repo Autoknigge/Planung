@@ -55,7 +55,8 @@ object Underlay {
     fun delete(ctx: Context, id: String) { file(ctx, id).delete() }
 
     /** Bild verkleinert (max. ca. 2200 px) und mit richtiger Drehung speichern. */
-    fun save(ctx: Context, id: String, uri: Uri): Boolean = try {
+    fun save(ctx: Context, id: String, uri: Uri): Boolean {
+      return try {
         val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return false
         if (bytes.size > 4 && String(bytes, 0, 4, Charsets.ISO_8859_1) == "%PDF") return savePdf(ctx, id, bytes)
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -73,6 +74,7 @@ object Underlay {
         file(ctx, id).outputStream().use { bm.compress(Bitmap.CompressFormat.JPEG, 85, it) }
         true
     } catch (e: Exception) { false }
+    }
 
     /** Erste Seite eines PDFs als Bild (weißer Hintergrund, ca. 2200 px Breite). */
     private fun savePdf(ctx: Context, id: String, bytes: ByteArray): Boolean {
