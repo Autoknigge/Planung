@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -294,23 +295,24 @@ private fun ListScreen(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
-                    items(plans, key = { it.id }) { p ->
+                    itemsIndexed(plans, key = { _, it -> it.id }) { ti, p ->
                         var m by remember { mutableStateOf(false) }
+                        val ink = tileInk(ti); val ink2 = tileInk2(ti)
                         Row(
-                            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).clickable { onOpen(p) }.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+                            Modifier.fillMaxWidth().tile3d(ti).clickable { onOpen(p) }.padding(start = 20.dp, top = 14.dp, bottom = 22.dp, end = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(p.name, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(p.name, color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 val rooms = p.floors.sumOf { it.rooms.size }
                                 Text(
                                     (if (rooms == 1) "1 Raum" else "$rooms Räume") + " · " + (if (p.floors.size == 1) "1 Geschoss" else "${p.floors.size} Geschosse") + " · " + fmtArea(p.roomArea) + " · " +
                                         DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(p.updated)),
-                                    color = Muted, fontSize = 12.sp
+                                    color = ink2, fontSize = 12.sp
                                 )
                             }
                             Box {
-                                IconButton(onClick = { m = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mehr", tint = Muted) }
+                                IconButton(onClick = { m = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mehr", tint = ink) }
                                 DropdownMenu(expanded = m, onDismissRequest = { m = false }) {
                                     DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { m = false; renameFor = p })
                                     DropdownMenuItem(text = { Text("Kopieren") }, onClick = { m = false; onCopy(p) })
@@ -320,14 +322,15 @@ private fun ListScreen(
                         }
                     }
                 }
-            ExtendedFloatingActionButton(
-                onClick = { newDlg = true },
-                containerColor = Gold,
-                contentColor = androidx.compose.ui.graphics.Color(0xFF1A1400),
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Neuer Plan") },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
-            )
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(16.dp).tile3d(0).clickable { newDlg = true }
+                    .padding(start = 20.dp, end = 26.dp, top = 14.dp, bottom = 24.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, tint = tileInk(0))
+                Spacer(Modifier.width(10.dp))
+                Text("Neuer Plan", color = tileInk(0), fontWeight = FontWeight.SemiBold)
+            }
         }
         Text(
             "Eine Idee von autoknigge.de",
