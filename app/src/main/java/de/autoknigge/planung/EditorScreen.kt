@@ -391,18 +391,25 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
                         menu = false
                         onSave(latest.value.copy(updated = System.currentTimeMillis()))
                         Toast.makeText(ctx, "Gespeichert", Toast.LENGTH_SHORT).show()
+                        runWithInter(ctx) { }
                     })
                     DropdownMenuItem(text = { Text("Sicherungsdatei teilen (zum Wiederöffnen)") }, onClick = {
                         menu = false
-                        Export.shareBackup(ctx, latest.value)
+                        val snap = latest.value
+                        val fi = fiIdx()
+                        runWithInter(ctx) { Export.shareBackup(ctx, snap) }
                     })
                     DropdownMenuItem(text = { Text("Dieses Geschoss als Bild teilen (PNG)") }, onClick = {
                         menu = false
-                        Export.sharePng(ctx, latest.value, fiIdx())
+                        val snap = latest.value
+                        val fi = fiIdx()
+                        runWithInter(ctx) { Export.sharePng(ctx, snap, fi) }
                     })
                     DropdownMenuItem(text = { Text("Alles als PDF teilen") }, onClick = {
                         menu = false
-                        Export.sharePdf(ctx, latest.value)
+                        val snap = latest.value
+                        val fi = fiIdx()
+                        runWithInter(ctx) { Export.sharePdf(ctx, snap) }
                     })
                 }
             }
@@ -1397,4 +1404,12 @@ private fun ViewScreen(p: Plan, onBack: () -> Unit) {
             drawView(p, side, 12f * density)
         }
     }
+}
+
+/** Zeigt (falls fällig) die Zwischenanzeige und führt danach [action] aus. */
+private fun runWithInter(ctx: android.content.Context, action: () -> Unit) {
+    var c: android.content.Context = ctx
+    while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+    val a = c as? android.app.Activity
+    if (a == null) action() else Ads.showInter(a, action)
 }

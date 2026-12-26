@@ -46,7 +46,7 @@ object Ads {
     }
 
     fun attach(activity: Activity, container: LinearLayout) {
-        whenAllowed(activity) { showBanner(activity, container) }
+        whenAllowed(activity) { showBanner(activity, container); preloadInter(activity) }
     }
 
     private fun showBanner(activity: Activity, container: LinearLayout) {
@@ -97,6 +97,64 @@ object Ads {
                 }
             )
         }
+    }
+
+    private var inter: com.google.android.gms.ads.interstitial.InterstitialAd? = null
+    private var interLoading = false
+    private var lastInter = 0L
+
+    /** Lädt die Zwischenanzeige im Voraus. */
+    fun preloadInter(activity: Activity) {
+        if (inter != null || interLoading) return
+        whenAllowed(activity) {
+            init(activity)
+            interLoading = true
+            com.google.android.gms.ads.interstitial.InterstitialAd.load(
+                activity.applicationContext,
+                if (testMode(activity)) "ca-app-pub-3940256099942544/1033173712" else activity.getString(R.string.admob_interstitial_id),
+                AdRequest.Builder().build(),
+                object : com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback() {
+                    override fun onAdLoaded(ad: com.google.android.gms.ads.interstitial.InterstitialAd) {
+                        inter = ad
+                        interLoading = false
+                    }
+
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        interLoading = false
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Zeigt nach dem Speichern oder vor dem Exportieren die Zwischenanzeige (höchstens alle 3 Minuten) und führt danach [then] aus.
+     * Ohne bereite Anzeige läuft [then] sofort.
+     */
+    fun showInter(activity: Activity, then: () -> Unit = {}) {
+        val ad = inter
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (ad == null || activity.isFinishing || activity.isDestroyed || now - lastInter < 180_000L) {
+            preloadInter(activity)
+            then()
+            return
+        }
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                inter = null
+                preloadInter(activity)
+                then()
+            }
+
+            override fun onAdFailedToShowFullScreenContent(e: com.google.android.gms.ads.AdError) {
+                inter = null
+                preloadInter(activity)
+                then()
+            }
+        }
+        lastInter = now
+        inter = null
+        ad.show(activity)
     }
 
     /** Öffnet die Werbe-Einstellungen: Einwilligungsformular, falls nötig, sonst eine Erklärung mit Link zu Google. */
