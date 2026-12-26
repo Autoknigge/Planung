@@ -191,7 +191,20 @@ private fun Root() {
                 )
             }
         }
+        if (plans.none { it.id == openId }) FooterLinks()
         AdBanner()
+    }
+}
+
+/** Datenschutz und Impressum immer sichtbar am Fuß der Planliste. */
+@Composable
+private fun FooterLinks() {
+    val ctx = LocalContext.current
+    fun open(url: String) { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) {} }
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.TextButton(onClick = { open("https://autoknigge.de/planung/datenschutz.html") }) { Text("Datenschutz", color = Ink, fontSize = 13.sp) }
+        Text("·", color = Ink)
+        androidx.compose.material3.TextButton(onClick = { open("https://autoknigge.de/impressum.html") }) { Text("Impressum", color = Ink, fontSize = 13.sp) }
     }
 }
 
