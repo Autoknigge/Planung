@@ -7,4 +7,5 @@
     <!-- Zwischenanzeige (Interstitial): Kennung hinterlegt, im Code noch nicht verwendet -->
     <string name="admob_interstitial_id" translatable="false">ca-app-pub-7178658520690671/9738178506</string>
     <bool name="admob_test_mode">false</bool>
+    <string name="admob_native_id" translatable="false">ca-app-pub-7178658520690671/4361855054</string>
 </resources>

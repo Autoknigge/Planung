@@ -334,6 +334,7 @@ private fun ListScreen(
                             }
                         }
                     }
+                    item(key = "anzeige") { NativeAdCard() }
                 }
             Row(
                 Modifier.align(Alignment.BottomEnd).padding(16.dp).tile3d(0).clickable { newDlg = true }

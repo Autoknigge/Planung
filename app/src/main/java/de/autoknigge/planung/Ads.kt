@@ -1,6 +1,15 @@
 package de.autoknigge.planung
 
 import android.app.Activity
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -196,4 +205,70 @@ object Ads {
             .setNegativeButton("Schließen", null)
             .show()
     }
+
+    /** Native Anzeige für die Planliste: liefert die geladene Anzeige an [onLoaded]; ohne Einwilligung oder Anzeige passiert nichts. */
+    fun loadNative(activity: Activity, onLoaded: (com.google.android.gms.ads.nativead.NativeAd) -> Unit) {
+        whenAllowed(activity) {
+            if (activity.isFinishing || activity.isDestroyed) return@whenAllowed
+            init(activity)
+            com.google.android.gms.ads.AdLoader.Builder(
+                activity,
+                if (testMode(activity)) "ca-app-pub-3940256099942544/2247696110" else activity.getString(R.string.admob_native_id)
+            )
+                .forNativeAd { n -> if (activity.isDestroyed) n.destroy() else onLoaded(n) }
+                .build().loadAd(AdRequest.Builder().build())
+        }
+    }
+}
+
+/** Native Anzeige als Karte (Dashboard). Bleibt unsichtbar ohne Einwilligung oder ohne Anzeige. */
+@Composable
+fun NativeAdCard() {
+    val activity = LocalContext.current as? Activity ?: return
+    var ad by remember { mutableStateOf<com.google.android.gms.ads.nativead.NativeAd?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        Ads.loadNative(activity) { n -> ad?.destroy(); ad = n }
+        onDispose { ad?.destroy(); ad = null }
+    }
+    val n = ad ?: return
+    AndroidView(
+        modifier = Modifier.fillMaxWidth(),
+        factory = { ctx ->
+            val d = ctx.resources.displayMetrics.density
+            fun dp(v: Int) = (v * d).toInt()
+            val view = com.google.android.gms.ads.nativead.NativeAdView(ctx)
+            val col = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(12))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFF123A2E.toInt()); cornerRadius = dp(14).toFloat(); setStroke(dp(1), 0xFFE3B341.toInt())
+                }
+            }
+            col.addView(android.widget.TextView(ctx).apply {
+                text = "Anzeige"; textSize = 11f; setTextColor(0xFF1A1200.toInt()); setBackgroundColor(0xFFE3B341.toInt())
+                setPadding(dp(6), dp(1), dp(6), dp(1))
+            }, android.widget.LinearLayout.LayoutParams(-2, -2))
+            val head = android.widget.TextView(ctx).apply {
+                text = n.headline; textSize = 16f; setTextColor(0xFFE3B341.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }
+            col.addView(head, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            view.headlineView = head
+            val media = com.google.android.gms.ads.nativead.MediaView(ctx)
+            col.addView(media, android.widget.LinearLayout.LayoutParams(-1, dp(150)).apply { topMargin = dp(6) })
+            view.mediaView = media
+            n.body?.let {
+                val body = android.widget.TextView(ctx).apply { text = it; textSize = 13f; setTextColor(0xFFEAF2EE.toInt()) }
+                col.addView(body, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+                view.bodyView = body
+            }
+            n.callToAction?.let {
+                val cta = android.widget.Button(ctx).apply { text = it; isAllCaps = false; isClickable = false }
+                col.addView(cta, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                view.callToActionView = cta
+            }
+            view.addView(col)
+            view.setNativeAd(n)
+            view
+        }
+    )
 }
