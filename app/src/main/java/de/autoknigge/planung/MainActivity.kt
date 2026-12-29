@@ -89,6 +89,7 @@ private fun Root() {
     val ctx = LocalContext.current
     val plans = remember { mutableStateListOf<Plan>().apply { addAll(Store.load(ctx).sortedByDescending { it.updated }) } }
     var openId by remember { mutableStateOf<String?>(null) }
+    var photoMode by remember { mutableStateOf(false) }
 
     var folderOk by remember { mutableStateOf(Backup.tree(ctx) != null) }
     var skipAsk by remember { mutableStateOf(false) }
@@ -153,10 +154,21 @@ private fun Root() {
     Column(Modifier.fillMaxSize().background(Forest).systemBarsPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val open = plans.firstOrNull { it.id == openId }
-            if (open == null) {
+            if (photoMode) {
+                PhotoImportScreen(
+                    onDone = { p ->
+                        plans.add(0, p)
+                        persist()
+                        photoMode = false
+                        openId = p.id
+                    },
+                    onBack = { photoMode = false }
+                )
+            } else if (open == null) {
                 BackHandler { exitDlg = true }
                 ListScreen(
                     onPickFolder = { try { folderPicker.launch(null) } catch (e: Exception) {} },
+                    onPhoto = { photoMode = true },
                     plans = plans,
                     onOpen = { openId = it.id },
                     onCreate = { name ->
@@ -191,7 +203,7 @@ private fun Root() {
                 )
             }
         }
-        if (plans.none { it.id == openId }) FooterLinks()
+        if (!photoMode && plans.none { it.id == openId }) FooterLinks()
         AdBanner()
     }
 }
@@ -225,6 +237,7 @@ private fun AdBanner() {
 @Composable
 private fun ListScreen(
     onPickFolder: () -> Unit,
+    onPhoto: () -> Unit,
     plans: List<Plan>,
     onOpen: (Plan) -> Unit,
     onCreate: (String) -> Unit,
@@ -336,14 +349,24 @@ private fun ListScreen(
                     }
                     item(key = "anzeige") { NativeAdCard() }
                 }
-            Row(
-                Modifier.align(Alignment.BottomEnd).padding(16.dp).tile3d(0).clickable { newDlg = true }
-                    .padding(start = 20.dp, end = 26.dp, top = 14.dp, bottom = 24.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null, tint = tileInk(0))
-                Spacer(Modifier.width(10.dp))
-                Text("Neuer Plan", color = tileInk(0), fontWeight = FontWeight.SemiBold)
+            Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.tile3d(1).clickable { onPhoto() }
+                        .padding(start = 20.dp, end = 26.dp, top = 14.dp, bottom = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Aus Foto", color = tileInk(1), fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.width(12.dp))
+                Row(
+                    Modifier.tile3d(0).clickable { newDlg = true }
+                        .padding(start = 20.dp, end = 26.dp, top = 14.dp, bottom = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, tint = tileInk(0))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Neuer Plan", color = tileInk(0), fontWeight = FontWeight.SemiBold)
+                }
             }
         }
         Text(
