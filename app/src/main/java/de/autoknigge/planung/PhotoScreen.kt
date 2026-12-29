@@ -101,7 +101,7 @@ private fun decodePhoto(ctx: Context, uri: Uri): Bitmap? {
     }
 }
 
-private fun distToSeg(s: Seg, p: Offset): Float {
+private fun distToSeg(s: PSeg, p: Offset): Float {
     val along = if (s.horiz) p.x else p.y
     val across = if (s.horiz) p.y else p.x
     val d1 = if (along < s.a) s.a - along else if (along > s.b) along - s.b else 0f
@@ -120,7 +120,7 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
     val scalePts = remember { mutableStateListOf<Offset>() }
     var mpp by remember { mutableStateOf<Double?>(null) }
     var refLen by remember { mutableStateOf<Double?>(null) }
-    val segs = remember { mutableStateListOf<Seg>() }
+    val segs = remember { mutableStateListOf<PSeg>() }
     val rooms = remember { mutableStateListOf<PRoom>() }
     var sel by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var grid by remember { mutableStateOf<PGrid?>(null) }
@@ -194,8 +194,8 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
         val dy = b.y - a.y
         if (hypot(dx, dy) < 20f / vScale) return
         val id = (segs.maxOfOrNull { it.id } ?: -1) + 1
-        if (abs(dx) >= abs(dy)) segs.add(Seg(id, true, (a.y + b.y) / 2f, min(a.x, b.x), max(a.x, b.x)))
-        else segs.add(Seg(id, false, (a.x + b.x) / 2f, min(a.y, b.y), max(a.y, b.y)))
+        if (abs(dx) >= abs(dy)) segs.add(PSeg(id, true, (a.y + b.y) / 2f, min(a.x, b.x), max(a.x, b.x)))
+        else segs.add(PSeg(id, false, (a.x + b.x) / 2f, min(a.y, b.y), max(a.y, b.y)))
     }
 
     fun onTapImg(p: Offset) {

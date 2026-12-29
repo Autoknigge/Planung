@@ -9,7 +9,7 @@ import kotlin.math.min
  * Eine Linie im Foto (Bildpunkte). horiz: y = pos, x von a bis b; sonst x = pos, y von a bis b.
  * on = false: vom Nutzer als "keine Wand" abgewählt.
  */
-data class Seg(val id: Int, val horiz: Boolean, val pos: Float, val a: Float, val b: Float, val on: Boolean = true)
+data class PSeg(val id: Int, val horiz: Boolean, val pos: Float, val a: Float, val b: Float, val on: Boolean = true)
 
 /** Raum aus Feldern des Linienrasters. */
 data class PRoom(val name: String, val cells: Set<Long>)
@@ -19,12 +19,12 @@ fun cellI(k: Long): Int = (k / 100000L).toInt()
 fun cellJ(k: Long): Int = (k % 100000L).toInt()
 
 /** Raster aus den senkrechten (xs) und waagerechten (ys) Wandlinien. Feld (i, j) liegt zwischen xs[i], xs[i+1] und ys[j], ys[j+1]. */
-class PGrid(val xs: List<Float>, val ys: List<Float>, private val vert: List<Seg>, private val hor: List<Seg>, private val tol: Float) {
+class PGrid(val xs: List<Float>, val ys: List<Float>, private val vert: List<PSeg>, private val hor: List<PSeg>, private val tol: Float) {
     val nx: Int get() = max(0, xs.size - 1)
     val ny: Int get() = max(0, ys.size - 1)
 
     /** Wie viel (0..1) der Strecke von lo bis hi auf der Linie pos von den Linien gedeckt ist. */
-    private fun cover(segs: List<Seg>, pos: Float, lo: Float, hi: Float): Float {
+    private fun cover(segs: List<PSeg>, pos: Float, lo: Float, hi: Float): Float {
         val len = hi - lo
         if (len <= 0f) return 0f
         val parts = ArrayList<Pair<Float, Float>>()
@@ -163,7 +163,7 @@ object PhotoPlan {
         return out
     }
 
-    fun grid(segs: List<Seg>, tol: Float = 9f): PGrid {
+    fun grid(segs: List<PSeg>, tol: Float = 9f): PGrid {
         val v = segs.filter { it.on && !it.horiz }
         val h = segs.filter { it.on && it.horiz }
         return PGrid(cluster(v.map { it.pos }, tol), cluster(h.map { it.pos }, tol), v, h, tol)
@@ -192,7 +192,7 @@ object PhotoPlan {
     }
 
     /** Sucht lange waagerechte und senkrechte Linien im Foto. */
-    fun detect(bmp: Bitmap): List<Seg> {
+    fun detect(bmp: Bitmap): List<PSeg> {
         val w = bmp.width
         val h = bmp.height
         val px = IntArray(w * h)
@@ -231,11 +231,11 @@ object PhotoPlan {
         val horiz = merge(runs(dark, w, h, true, minLen, 3))
         val vert = merge(runs(dark, w, h, false, minLen, 3))
         var id = 0
-        val out = ArrayList<Seg>()
+        val out = ArrayList<PSeg>()
         val mx = w * 0.015f
         val my = h * 0.015f
-        for (s in pairUp(horiz, maxPair)) if (s.pos > my && s.pos < h - my) out.add(Seg(id++, true, s.pos, s.a, s.b))
-        for (s in pairUp(vert, maxPair)) if (s.pos > mx && s.pos < w - mx) out.add(Seg(id++, false, s.pos, s.a, s.b))
+        for (s in pairUp(horiz, maxPair)) if (s.pos > my && s.pos < h - my) out.add(PSeg(id++, true, s.pos, s.a, s.b))
+        for (s in pairUp(vert, maxPair)) if (s.pos > mx && s.pos < w - mx) out.add(PSeg(id++, false, s.pos, s.a, s.b))
         return out
     }
 
