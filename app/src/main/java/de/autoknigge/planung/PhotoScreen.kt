@@ -65,7 +65,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
-private val ROOM_COLORS = listOf(
+private val PHOTO_COLORS = listOf(
     Color(0xFFE05A5A), Color(0xFF4A8BE0), Color(0xFFE0B341), Color(0xFF4FB878),
     Color(0xFFA966D6), Color(0xFF3CC3C3), Color(0xFFE08A3C), Color(0xFF8AA13B)
 )
@@ -344,7 +344,7 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
                                     drawRect(c, Offset(g.xs[i], g.ys[j]), Size(g.xs[i + 1] - g.xs[i], g.ys[j + 1] - g.ys[j]))
                                 }
                                 rooms.forEachIndexed { ri, r ->
-                                    val c = ROOM_COLORS[ri % ROOM_COLORS.size].copy(alpha = 0.45f)
+                                    val c = PHOTO_COLORS[ri % PHOTO_COLORS.size].copy(alpha = 0.45f)
                                     for (key in r.cells) cell(key, c)
                                 }
                                 for (key in sel) cell(key, Color(0x88FFEB3B))
