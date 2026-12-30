@@ -129,6 +129,26 @@ private fun decodePdfPage(ctx: Context, uri: Uri, page: Int): Bitmap? = try {
     }
 } catch (e: Throwable) { null }
 
+/** Fläche eines Vielecks aus Bildpunkten in m² (mpp = Meter je Bildpunkt). */
+private fun areaM2(pts: List<Offset>, mpp: Double): Double {
+    var a = 0.0
+    for (i in pts.indices) {
+        val p = pts[i]
+        val q = pts[(i + 1) % pts.size]
+        a += p.x.toDouble() * q.y - q.x.toDouble() * p.y
+    }
+    return abs(a) / 2.0 * mpp * mpp
+}
+
+/** Plan aus selbst umfahrenen Räumen. Sehr dünne Wände, damit die m² im Plan den Flächen innerhalb der Linien entsprechen. */
+private fun tracedPlan(rooms: List<List<Offset>>, mpp: Double): Plan {
+    val x0 = rooms.minOf { r -> r.minOf { it.x } }
+    val y0 = rooms.minOf { r -> r.minOf { it.y } }
+    fun m(v: Float) = Math.round((v * mpp + 0.15) * 100) / 100.0
+    val list = rooms.mapIndexed { i, r -> Room(name = "Raum " + (i + 1), pts = r.map { Pt(m(it.x - x0), m(it.y - y0)) }) }
+    return Plan(name = "Plan aus Foto", outerT = 0.02, innerT = 0.02, floors = listOf(Floor(name = "Geschoss", rooms = list)), setup = true)
+}
+
 private fun distToSeg(s: PSeg, p: Offset): Float {
     val along = if (s.horiz) p.x else p.y
     val across = if (s.horiz) p.y else p.x
@@ -162,6 +182,13 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     var camUri by remember { mutableStateOf<Uri?>(null) }
 
+    val traced = remember { mutableStateListOf<List<Offset>>() }
+    val cur = remember { mutableStateListOf<Offset>() }
+
+    fun closeRoom() {
+        if (cur.size >= 3) { traced.add(cur.toList()); cur.clear() }
+    }
+
     fun toast(s: String) { Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show() }
 
     fun fit() {
@@ -176,6 +203,7 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
         bmp = b
         step = 1
         scalePts.clear(); mpp = null; refLen = null
+        traced.clear(); cur.clear()
         segs.clear(); rooms.clear(); sel = emptySet(); grid = null; drawMode = false
     }
 
@@ -280,6 +308,19 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
                 scalePts.add(p)
                 if (scalePts.size == 2) lenDlg = true
             }
+            4 -> {
+                val near = 22f / vScale
+                if (cur.size >= 3 && (p - cur.first()).getDistance() < near) { closeRoom(); return }
+                // an vorhandene Ecken andocken, sonst fast gerade Linien gerade ziehen
+                val corner = traced.flatten().minByOrNull { (p - it).getDistance() }
+                var q = if (corner != null && (p - corner).getDistance() < near) corner else p
+                val last = cur.lastOrNull()
+                if (last != null && q == p) {
+                    val tol = 8f / vScale
+                    if (abs(q.x - last.x) < tol) q = Offset(last.x, q.y) else if (abs(q.y - last.y) < tol) q = Offset(q.x, last.y)
+                }
+                cur.add(q)
+            }
             2 -> {
                 if (drawMode) return
                 var best = -1
@@ -314,7 +355,8 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
         when (step) {
             0 -> onBack()
             1 -> { bmp = null; step = 0 }
-            2 -> { step = 1; drawMode = false }
+            2 -> { step = 4; drawMode = false }
+            4 -> step = 1
             3 -> { step = 2; rooms.clear(); sel = emptySet() }
         }
     }
@@ -336,7 +378,7 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { goBack() }) { Text("‹ Zurück", color = Ink) }
             Text(
-                when (step) { 1 -> "1  Maßstab"; 2 -> "2  Linien prüfen"; 3 -> "3  Räume bilden"; else -> "Plan aus Foto" },
+                when (step) { 1 -> "1  Maßstab"; 2 -> "2  Linien prüfen"; 3 -> "3  Räume bilden"; 4 -> "2  Räume umfahren"; else -> "Plan aus Foto" },
                 color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp
             )
         }
@@ -400,6 +442,27 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
                             for (q in scalePts) drawCircle(Color(0xFFE53935), radius = 9f * k, center = q)
                             if (scalePts.size == 2) drawLine(Color(0xFFE53935), scalePts[0], scalePts[1], strokeWidth = 3f * k)
                         }
+                        if (step == 4) {
+                            val m = mpp ?: 0.0
+                            textPaint.textSize = 24f * k
+                            traced.forEachIndexed { i, r ->
+                                val path = androidx.compose.ui.graphics.Path().apply {
+                                    moveTo(r[0].x, r[0].y)
+                                    for (q in r.drop(1)) lineTo(q.x, q.y)
+                                    close()
+                                }
+                                drawPath(path, PHOTO_COLORS[i % PHOTO_COLORS.size].copy(alpha = 0.4f))
+                                for (j in r.indices) drawLine(Color(0xFF0B5D3B), r[j], r[(j + 1) % r.size], strokeWidth = 4f * k)
+                                val cx = r.map { it.x }.average().toFloat()
+                                val cy = r.map { it.y }.average().toFloat()
+                                drawIntoCanvas {
+                                    it.nativeCanvas.drawText("Raum " + (i + 1), cx, cy - 6f * k, textPaint)
+                                    it.nativeCanvas.drawText(fmtArea(areaM2(r, m)), cx, cy + 22f * k, textPaint)
+                                }
+                            }
+                            for (j in 1 until cur.size) drawLine(Color(0xFFE53935), cur[j - 1], cur[j], strokeWidth = 4f * k)
+                            cur.forEachIndexed { j, q -> drawCircle(if (j == 0) Color(0xFFFFD54F) else Color(0xFFE53935), radius = (if (j == 0) 11f else 7f) * k, center = q) }
+                        }
                         if (step == 2) {
                             for (s in segs) {
                                 val a = if (s.horiz) Offset(s.a, s.pos) else Offset(s.pos, s.a)
@@ -460,6 +523,7 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
                     if (mpp == null) "Tippe zwei Punkte auf einer Strecke, deren Länge du kennst (z. B. eine Außenwand). Mit zwei Fingern zoomen und verschieben. Liegt der Plan schief im Bild, hilft „Drehen“."
                     else "Maßstab gesetzt (" + fmtM(refLen ?: 0.0) + " m). Neu setzen: wieder zwei Punkte antippen."
                 }
+                4 -> "Tippe die Ecken eines Raums der Reihe nach an. Zum Schließen den ersten (gelben) Punkt antippen oder „Raum fertig“."
                 2 -> {
                     if (drawMode) "Ziehe mit dem Finger eine Linie über eine fehlende Wand."
                     else "Grün = Wand. Linie antippen, um sie abzuwählen (grau) oder wieder zu wählen. Fehlende Wand: „Linie ziehen“."
@@ -472,10 +536,22 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
                 when (step) {
                     1 -> {
                         OutlinedButton(onClick = { rotate90() }) { Text("Drehen") }
-                        Button(enabled = mpp != null, onClick = {
+                        Button(enabled = mpp != null, onClick = { step = 4 }) { Text("Weiter") }
+                    }
+                    4 -> {
+                        OutlinedButton(enabled = cur.isNotEmpty() || traced.isNotEmpty(), onClick = {
+                            if (cur.isNotEmpty()) cur.removeAt(cur.lastIndex)
+                            else { cur.addAll(traced.removeAt(traced.lastIndex)) }
+                        }) { Text("↶") }
+                        OutlinedButton(enabled = cur.size >= 3, onClick = { closeRoom() }) { Text("Raum fertig") }
+                        Button(enabled = traced.isNotEmpty() && cur.isEmpty(), onClick = {
+                            val m = mpp
+                            if (m != null) onDone(tracedPlan(traced.toList(), m))
+                        }) { Text("Fertig") }
+                        if (traced.isEmpty() && cur.isEmpty()) TextButton(onClick = {
                             step = 2
                             if (segs.isEmpty()) startDetect()
-                        }) { Text("Weiter") }
+                        }) { Text("Auto") }
                     }
                     2 -> {
                         if (drawMode) Button(onClick = { drawMode = false }) { Text("Linie ziehen ✓") }
