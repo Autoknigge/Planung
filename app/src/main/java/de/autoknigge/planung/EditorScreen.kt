@@ -1,5 +1,6 @@
 package de.autoknigge.planung
 
+import androidx.compose.foundation.layout.height
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -380,36 +381,42 @@ fun EditorScreen(plan: Plan, onSave: (Plan) -> Unit, onBack: () -> Unit) {
             ) { Text("↷", color = if (redo.isNotEmpty()) Gold else Muted, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Menü", tint = Ink) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Einrasten (Raster, Ecken): " + if (snapOn) "an" else "aus") }, onClick = { snapOn = !snapOn; menu = false })
-                    DropdownMenuItem(text = { Text("Maße in den Räumen: " + if (dimsOn) "an" else "aus") }, onClick = { dimsOn = !dimsOn; menu = false })
-                    DropdownMenuItem(text = { Text("Außenmaße: " + if (outerOn) "an" else "aus") }, onClick = { outerOn = !outerOn; menu = false })
-                    DropdownMenuItem(text = { Text("Ganzen Plan anzeigen") }, onClick = { fit(); menu = false })
-                    DropdownMenuItem(text = { Text("Foto als Vorlage (nachzeichnen)") }, onClick = { menu = false; uDlg = true })
-                    DropdownMenuItem(text = { Text("Plan umbenennen") }, onClick = { renameDlg = true; menu = false })
-                    DropdownMenuItem(text = { Text("Jetzt speichern") }, onClick = {
+                DropdownMenu(
+                    expanded = menu, onDismissRequest = { menu = false },
+                    modifier = Modifier.background(Panel)
+                ) {
+                    MenuHead("ANSICHT")
+                    MenuSwitch("Einrasten (Raster, Ecken)", snapOn) { snapOn = !snapOn }
+                    MenuSwitch("Maße in den Räumen", dimsOn) { dimsOn = !dimsOn }
+                    MenuSwitch("Außenmaße", outerOn) { outerOn = !outerOn }
+                    DropdownMenuItem(text = { Text("Ganzen Plan anzeigen", color = Ink) }, onClick = { fit(); menu = false })
+                    MenuHead("PLAN")
+                    DropdownMenuItem(text = { Text("Foto nachzeichnen", color = Ink) }, onClick = { menu = false; uDlg = true })
+                    DropdownMenuItem(text = { Text("Umbenennen", color = Ink) }, onClick = { renameDlg = true; menu = false })
+                    DropdownMenuItem(text = { Text("Speichern", color = Ink) }, onClick = {
                         menu = false
                         onSave(latest.value.copy(updated = System.currentTimeMillis()))
                         Toast.makeText(ctx, "Gespeichert", Toast.LENGTH_SHORT).show()
                         runWithInter(ctx) { }
                     })
-                    DropdownMenuItem(text = { Text("Sicherungsdatei teilen (zum Wiederöffnen)") }, onClick = {
+                    MenuHead("TEILEN")
+                    DropdownMenuItem(text = { Text("Als PDF (alles)", color = Ink) }, onClick = {
                         menu = false
                         val snap = latest.value
                         val fi = fiIdx()
-                        runWithInter(ctx) { Export.shareBackup(ctx, snap) }
+                        runWithInter(ctx) { Export.sharePdf(ctx, snap) }
                     })
-                    DropdownMenuItem(text = { Text("Dieses Geschoss als Bild teilen (PNG)") }, onClick = {
+                    DropdownMenuItem(text = { Text("Als Bild (dieses Geschoss)", color = Ink) }, onClick = {
                         menu = false
                         val snap = latest.value
                         val fi = fiIdx()
                         runWithInter(ctx) { Export.sharePng(ctx, snap, fi) }
                     })
-                    DropdownMenuItem(text = { Text("Alles als PDF teilen") }, onClick = {
+                    DropdownMenuItem(text = { Text("Sicherungsdatei", color = Ink) }, onClick = {
                         menu = false
                         val snap = latest.value
                         val fi = fiIdx()
-                        runWithInter(ctx) { Export.sharePdf(ctx, snap) }
+                        runWithInter(ctx) { Export.shareBackup(ctx, snap) }
                     })
                 }
             }
@@ -1412,4 +1419,23 @@ private fun runWithInter(ctx: android.content.Context, action: () -> Unit) {
     while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
     val a = c as? android.app.Activity
     if (a == null) action() else Ads.showInter(a, action)
+}
+
+/** Überschrift im Menü des Editors. */
+@Composable
+private fun MenuHead(t: String) {
+    Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp)) {
+        Text(t, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(1.dp).background(Line))
+    }
+}
+
+/** Menüzeile mit Schalter; das Menü bleibt beim Umschalten offen. */
+@Composable
+private fun MenuSwitch(t: String, on: Boolean, onToggle: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(t, color = Ink) },
+        trailingIcon = { androidx.compose.material3.Switch(checked = on, onCheckedChange = null) },
+        onClick = onToggle
+    )
 }
