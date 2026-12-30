@@ -222,7 +222,20 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
         )
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> if (uri != null) load(uri) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val u = res.data?.data ?: res.data?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        if (u != null) load(u)
+    }
+
+    /** Auswahlliste aller Apps, die eine Datei liefern können (Galerie, Dateimanager wie CX, Android-Dateien …). */
+    fun pick(mime: String, title: String) {
+        val i = android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).apply {
+            type = mime
+            addCategory(android.content.Intent.CATEGORY_OPENABLE)
+            if (mime == "*/*") putExtra(android.content.Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "application/pdf"))
+        }
+        try { picker.launch(android.content.Intent.createChooser(i, title)) } catch (e: Exception) { toast("Keine Dateiauswahl gefunden.") }
+    }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok: Boolean ->
         val u = camUri
         if (ok && u != null) load(u)
@@ -338,7 +351,9 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
                     color = Muted, fontSize = 15.sp
                 )
                 Spacer(Modifier.height(20.dp))
-                Button(onClick = { try { picker.launch(arrayOf("image/*", "application/pdf")) } catch (e: Exception) { toast("Keine Dateiauswahl gefunden.") } }) { Text("Foto oder PDF auswählen") }
+                Button(onClick = { pick("image/*", "Foto öffnen mit") }) { Text("Foto aus Galerie / App") }
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = { pick("*/*", "PDF / Datei öffnen mit") }) { Text("PDF / Datei auswählen") }
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(onClick = {
                     try {
