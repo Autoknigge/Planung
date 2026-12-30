@@ -319,6 +319,12 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
                     val tol = 8f / vScale
                     if (abs(q.x - last.x) < tol) q = Offset(last.x, q.y) else if (abs(q.y - last.y) < tol) q = Offset(q.x, last.y)
                 }
+                val first = cur.firstOrNull()
+                if (first != null && cur.size >= 2 && corner?.let { q == it } != true) {
+                    val tol = 8f / vScale
+                    if (abs(q.x - first.x) < tol) q = Offset(first.x, q.y)
+                    if (abs(q.y - first.y) < tol) q = Offset(q.x, first.y)
+                }
                 cur.add(q)
             }
             2 -> {
@@ -444,7 +450,12 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
                         }
                         if (step == 4) {
                             val m = mpp ?: 0.0
-                            textPaint.textSize = 24f * k
+                            val tp = android.graphics.Paint(textPaint).apply {
+                                color = android.graphics.Color.BLACK
+                                isFakeBoldText = true
+                                setShadowLayer(6f * k, 0f, 0f, android.graphics.Color.WHITE)
+                                textSize = 24f * k
+                            }
                             traced.forEachIndexed { i, r ->
                                 val path = androidx.compose.ui.graphics.Path().apply {
                                     moveTo(r[0].x, r[0].y)
@@ -456,8 +467,8 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
                                 val cx = r.map { it.x }.average().toFloat()
                                 val cy = r.map { it.y }.average().toFloat()
                                 drawIntoCanvas {
-                                    it.nativeCanvas.drawText("Raum " + (i + 1), cx, cy - 6f * k, textPaint)
-                                    it.nativeCanvas.drawText(fmtArea(areaM2(r, m)), cx, cy + 22f * k, textPaint)
+                                    it.nativeCanvas.drawText("Raum " + (i + 1), cx, cy - 6f * k, tp)
+                                    it.nativeCanvas.drawText(fmtArea(areaM2(r, m)), cx, cy + 22f * k, tp)
                                 }
                             }
                             for (j in 1 until cur.size) drawLine(Color(0xFFE53935), cur[j - 1], cur[j], strokeWidth = 4f * k)
@@ -523,7 +534,8 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
                     if (mpp == null) "Tippe zwei Punkte auf einer Strecke, deren Länge du kennst (z. B. eine Außenwand). Mit zwei Fingern zoomen und verschieben. Liegt der Plan schief im Bild, hilft „Drehen“."
                     else "Maßstab gesetzt (" + fmtM(refLen ?: 0.0) + " m). Neu setzen: wieder zwei Punkte antippen."
                 }
-                4 -> "Tippe die Ecken eines Raums der Reihe nach an. Zum Schließen den ersten (gelben) Punkt antippen oder „Raum fertig“."
+                4 -> "Tippe die Ecken eines Raums der Reihe nach an. Zum Schließen den ersten (gelben) Punkt antippen oder „Raum fertig“." +
+                    (if (traced.isNotEmpty()) "  Zusammen: " + fmtArea(traced.sumOf { areaM2(it, mpp ?: 0.0) }) else "")
                 2 -> {
                     if (drawMode) "Ziehe mit dem Finger eine Linie über eine fehlende Wand."
                     else "Grün = Wand. Linie antippen, um sie abzuwählen (grau) oder wieder zu wählen. Fehlende Wand: „Linie ziehen“."
