@@ -101,6 +101,34 @@ private fun decodePhoto(ctx: Context, uri: Uri): Bitmap? {
     }
 }
 
+private fun isPdf(ctx: Context, uri: Uri): Boolean = try {
+    ctx.contentResolver.openInputStream(uri)?.use { s ->
+        val h = ByteArray(4)
+        s.read(h) == 4 && String(h, Charsets.ISO_8859_1) == "%PDF"
+    } ?: false
+} catch (e: Exception) { false }
+
+private fun pdfPages(ctx: Context, uri: Uri): Int = try {
+    ctx.contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
+        android.graphics.pdf.PdfRenderer(fd).use { it.pageCount }
+    } ?: 0
+} catch (e: Exception) { 0 }
+
+/** Eine PDF-Seite (ab 0) als Bild auf weißem Grund, längste Seite 1600 px. */
+private fun decodePdfPage(ctx: Context, uri: Uri, page: Int): Bitmap? = try {
+    ctx.contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
+        android.graphics.pdf.PdfRenderer(fd).use { r ->
+            r.openPage(page).use { pg ->
+                val sc = 1600f / max(pg.width, pg.height)
+                val bm = Bitmap.createBitmap(max(1, (pg.width * sc).toInt()), max(1, (pg.height * sc).toInt()), Bitmap.Config.ARGB_8888)
+                bm.eraseColor(android.graphics.Color.WHITE)
+                pg.render(bm, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                bm
+            }
+        }
+    }
+} catch (e: Throwable) { null }
+
 private fun distToSeg(s: PSeg, p: Offset): Float {
     val along = if (s.horiz) p.x else p.y
     val across = if (s.horiz) p.y else p.x
@@ -151,16 +179,50 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
         segs.clear(); rooms.clear(); sel = emptySet(); grid = null; drawMode = false
     }
 
-    fun load(uri: Uri) {
+    var pdfUri by remember { mutableStateOf<Uri?>(null) }
+    var pdfCount by remember { mutableStateOf(0) }
+
+    fun load(uri: Uri, page: Int = -1) {
         scope.launch {
             busy = true
-            val b = withContext(Dispatchers.IO) { decodePhoto(ctx, uri) }
+            val pages = if (page < 0) withContext(Dispatchers.IO) { if (isPdf(ctx, uri)) pdfPages(ctx, uri) else 0 } else 0
+            if (pages > 1) {
+                busy = false
+                pdfCount = pages
+                pdfUri = uri
+                return@launch
+            }
+            val b = withContext(Dispatchers.IO) {
+                if (page >= 0 || pages == 1) decodePdfPage(ctx, uri, max(page, 0)) else decodePhoto(ctx, uri)
+            }
             busy = false
-            if (b == null) toast("Das Foto konnte nicht gelesen werden.") else resetAll(b)
+            if (b == null) toast("Die Datei konnte nicht gelesen werden.") else resetAll(b)
         }
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? -> if (uri != null) load(uri) }
+    pdfUri?.let { u ->
+        var txt by remember(u) { mutableStateOf("1") }
+        AlertDialog(
+            onDismissRequest = { pdfUri = null },
+            title = { Text("PDF-Seite wählen") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = txt, onValueChange = { txt = it.filter { c -> c.isDigit() }.take(4) }, singleLine = true,
+                    label = { Text("Seite (1 bis $pdfCount)") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val n = (txt.toIntOrNull() ?: 1).coerceIn(1, pdfCount)
+                    pdfUri = null
+                    load(u, n - 1)
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pdfUri = null }) { Text("Abbrechen") } }
+        )
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> if (uri != null) load(uri) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok: Boolean ->
         val u = camUri
         if (ok && u != null) load(u)
@@ -272,11 +334,11 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    "Fotografiere einen fertigen Grundriss oder wähle ein Foto aus. Die App sucht die Wände, du prüfst sie und tippst die Räume an. Danach ist es ein normaler Plan, den du wie gewohnt ändern kannst.",
+                    "Fotografiere einen fertigen Grundriss oder wähle ein Foto oder PDF aus. Die App sucht die Wände, du prüfst sie und tippst die Räume an. Danach ist es ein normaler Plan, den du wie gewohnt ändern kannst.",
                     color = Muted, fontSize = 15.sp
                 )
                 Spacer(Modifier.height(20.dp))
-                Button(onClick = { try { picker.launch("image/*") } catch (e: Exception) { toast("Keine Foto-Auswahl gefunden.") } }) { Text("Foto auswählen") }
+                Button(onClick = { try { picker.launch(arrayOf("image/*", "application/pdf")) } catch (e: Exception) { toast("Keine Dateiauswahl gefunden.") } }) { Text("Foto oder PDF auswählen") }
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(onClick = {
                     try {
@@ -287,7 +349,7 @@ fun PhotoImportScreen(onDone: (Plan) -> Unit, onBack: () -> Unit) {
                         camera.launch(u)
                     } catch (e: Exception) { toast("Kamera nicht verfügbar.") }
                 }) { Text("Foto aufnehmen") }
-                if (busy) { Spacer(Modifier.height(16.dp)); Text("Lade Foto …", color = Muted) }
+                if (busy) { Spacer(Modifier.height(16.dp)); Text("Lade Datei …", color = Muted) }
             }
         } else {
             Box(Modifier.weight(1f).fillMaxWidth()) {

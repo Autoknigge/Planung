@@ -313,6 +313,15 @@ private fun ListScreen(
                         )
                     }
                 }
+                item(key = "import") {
+                    Row(
+                        Modifier.fillMaxWidth().tile3d(1).clickable { onPhoto() }
+                            .padding(start = 20.dp, end = 26.dp, top = 18.dp, bottom = 28.dp),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text("Plan aus Foto / PDF importieren", color = tileInk(1), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
                 if (plans.isEmpty()) item(key = "leer") {
                     Text(
                         "Noch keine Pläne.\nTippe auf „Neuer Plan“ und füge Räume, Wände, Türen, Fenster und Möbel hinzu. Die Flächen in m² rechnet die App für dich aus.",
@@ -350,14 +359,6 @@ private fun ListScreen(
                     item(key = "anzeige") { NativeAdCard() }
                 }
             Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.tile3d(1).clickable { onPhoto() }
-                        .padding(start = 20.dp, end = 26.dp, top = 14.dp, bottom = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Aus Foto", color = tileInk(1), fontWeight = FontWeight.SemiBold)
-                }
-                Spacer(Modifier.width(12.dp))
                 Row(
                     Modifier.tile3d(0).clickable { newDlg = true }
                         .padding(start = 20.dp, end = 26.dp, top = 14.dp, bottom = 24.dp),
